@@ -1,0 +1,75 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "meta": {
+    "name": "LatticeSend Design Tokens",
+    "version": "0.1.0",
+    "baseline": "2026-07-22"
+  },
+  "color": {
+    "light": {
+      "primary": { "$value": "#006A65", "$type": "color" },
+      "onPrimary": { "$value": "#FFFFFF", "$type": "color" },
+      "primaryContainer": { "$value": "#9EF2EA", "$type": "color" },
+      "onPrimaryContainer": { "$value": "#00201E", "$type": "color" },
+      "secondary": { "$value": "#4B5F7D", "$type": "color" },
+      "surface": { "$value": "#F7FAF9", "$type": "color" },
+      "surfaceContainer": { "$value": "#EBF0EF", "$type": "color" },
+      "surfaceContainerHigh": { "$value": "#E2E9E7", "$type": "color" },
+      "onSurface": { "$value": "#171D1C", "$type": "color" },
+      "onSurfaceVariant": { "$value": "#3F4947", "$type": "color" },
+      "outline": { "$value": "#6F7977", "$type": "color" },
+      "error": { "$value": "#BA1A1A", "$type": "color" },
+      "onError": { "$value": "#FFFFFF", "$type": "color" },
+      "verified": { "$value": "#176B3A", "$type": "color" },
+      "warning": { "$value": "#825500", "$type": "color" },
+      "scrim": { "$value": "#00000066", "$type": "color" }
+    },
+    "dark": {
+      "primary": { "$value": "#82D5CD", "$type": "color" },
+      "onPrimary": { "$value": "#003734", "$type": "color" },
+      "primaryContainer": { "$value": "#00504C", "$type": "color" },
+      "onPrimaryContainer": { "$value": "#9EF2EA", "$type": "color" },
+      "secondary": { "$value": "#B3C7E8", "$type": "color" },
+      "surface": { "$value": "#0F1514", "$type": "color" },
+      "surfaceContainer": { "$value": "#1B211F", "$type": "color" },
+      "surfaceContainerHigh": { "$value": "#252B2A", "$type": "color" },
+      "onSurface": { "$value": "#DFE4E2", "$type": "color" },
+      "onSurfaceVariant": { "$value": "#BEC9C6", "$type": "color" },
+      "outline": { "$value": "#899390", "$type": "color" },
+      "error": { "$value": "#FFB4AB", "$type": "color" },
+      "onError": { "$value": "#690005", "$type": "color" },
+      "verified": { "$value": "#78DB99", "$type": "color" },
+      "warning": { "$value": "#FFBA47", "$type": "color" },
+      "scrim": { "$value": "#00000099", "$type": "color" }
+    }
+  },
+  "spacing": {
+    "0": { "$value": "0px", "$type": "dimension" },
+    "1": { "$value": "4px", "$type": "dimension" },
+    "2": { "$value": "8px", "$type": "dimension" },
+    "3": { "$value": "12px", "$type": "dimension" },
+    "4": { "$value": "16px", "$type": "dimension" },
+    "6": { "$value": "24px", "$type": "dimension" },
+    "8": { "$value": "32px", "$type": "dimension" },
+    "12": { "$value": "48px", "$type": "dimension" }
+  },
+  "radius": {
+    "small": { "$value": "8px", "$type": "dimension" },
+    "medium": { "$value": "14px", "$type": "dimension" },
+    "large": { "$value": "20px", "$type": "dimension" },
+    "dialog": { "$value": "28px", "$type": "dimension" },
+    "pill": { "$value": "999px", "$type": "dimension" }
+  },
+  "motion": {
+    "durationShort": { "$value": "100ms", "$type": "duration" },
+    "durationStandard": { "$value": "200ms", "$type": "duration" },
+    "durationEmphasized": { "$value": "300ms", "$type": "duration" },
+    "easingStandard": { "$value": "cubic-bezier(0.2, 0, 0, 1)", "$type": "cubicBezier" }
+  },
+  "size": {
+    "targetMinimum": { "$value": "44px", "$type": "dimension" },
+    "control": { "$value": "48px", "$type": "dimension" },
+    "contentMax": { "$value": "1280px", "$type": "dimension" },
+    "deviceCardMin": { "$value": "260px", "$type": "dimension" }
+  }
+}

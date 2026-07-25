@@ -1,0 +1,119 @@
+name: release-candidate
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing signed SemVer tag to build
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME:-${{ inputs.tag }}}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]
+          git verify-tag "$TAG"
+          echo "value=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Verify release prerequisites
+        run: |
+          test -s SECURITY.md
+          test -s docs/08-protocol-design.md
+          test -s api/openapi.yaml
+          echo 'Implementation adds clean codegen, lockfile, audit, compatibility and changelog checks.'
+
+  build-native:
+    if: ${{ hashFiles('Cargo.toml', 'apps/client/pubspec.yaml') != '' }}
+    needs: verify-source
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows
+          - os: macos-latest
+            target: macos
+          - os: ubuntu-latest
+            target: linux
+    runs-on: ${{ matrix.os }}
+    environment: canary
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test package
+        shell: bash
+        run: scripts/release/build-and-test.sh "${{ matrix.target }}" "${{ needs.verify-source.outputs.version }}"
+      - name: Generate SBOM and checksums
+        shell: bash
+        run: scripts/release/attest-inputs.sh "${{ matrix.target }}"
+      - name: Sign in protected environment
+        shell: bash
+        run: scripts/release/platform-sign.sh "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latticesend-${{ matrix.target }}-${{ needs.verify-source.outputs.version }}
+          path: release-out/
+          if-no-files-found: error
+          retention-days: 90
+
+  build-android:
+    if: ${{ hashFiles('apps/client/pubspec.yaml') != '' }}
+    needs: verify-source
+    runs-on: ubuntu-latest
+    environment: canary
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/release/build-and-test.sh android "${{ needs.verify-source.outputs.version }}"
+      - run: scripts/release/platform-sign.sh android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latticesend-android-${{ needs.verify-source.outputs.version }}
+          path: release-out/
+          if-no-files-found: error
+          retention-days: 90
+
+  publish-canary:
+    if: ${{ always() && needs.verify-source.result == 'success' }}
+    needs: [verify-source, build-native, build-android]
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Verify identical promotion inputs
+        run: scripts/release/verify-artifacts.sh artifacts
+      - name: Sign provenance and update metadata
+        run: scripts/release/publish-canary.sh artifacts "${{ needs.verify-source.outputs.version }}"
+      - name: Production warning
+        run: echo 'Two-person environment approval and SHA-pinned actions are mandatory before enabling publication.'

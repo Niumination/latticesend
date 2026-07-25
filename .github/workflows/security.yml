@@ -1,0 +1,57 @@
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  dependency-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust dependency policy
+        if: ${{ hashFiles('Cargo.toml') != '' }}
+        run: |
+          cargo install --locked cargo-deny
+          cargo deny --all-features check
+      - name: Flutter dependency policy placeholder
+        if: ${{ hashFiles('apps/client/pubspec.lock') != '' }}
+        run: echo 'Run pinned OSV scanner against pubspec.lock in implementation phase.'
+
+  codeql:
+    if: ${{ hashFiles('Cargo.toml', 'apps/client/pubspec.yaml') != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: actions
+      - uses: github/codeql-action/analyze@v3
+
+  fuzz-smoke:
+    if: ${{ hashFiles('fuzz/Cargo.toml') != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo install --locked cargo-fuzz
+      - name: Run every fuzz target briefly
+        run: scripts/fuzz-smoke.sh 60
+
+  supply-chain-note:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo 'Before production: pin every action to a full SHA, enable dependency review,'
+          echo 'secret scanning, Scorecard, signed commits/tags, SBOM and SLSA provenance.'

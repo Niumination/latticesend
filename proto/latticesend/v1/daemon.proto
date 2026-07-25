@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package latticesend.v1;
+
+import "latticesend/v1/common.proto";
+import "latticesend/v1/events.proto";
+
+service AppService {
+  rpc GetHealth(Empty) returns (HealthResponse);
+  rpc GetSnapshot(SnapshotRequest) returns (AppSnapshot);
+}
+
+service DiscoveryService {
+  rpc Start(DiscoveryCommand) returns (DiscoveryStatus);
+  rpc Stop(DiscoveryCommand) returns (DiscoveryStatus);
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+}
+
+service PairingService {
+  rpc CreateInvitation(CreateInvitationRequest) returns (PairingInvitation);
+  rpc ConsumeInvitation(ConsumeInvitationRequest) returns (PairingSas);
+  rpc Confirm(ConfirmPairingRequest) returns (DeviceSummary);
+  rpc RevokeTrust(RevokeTrustRequest) returns (DeviceSummary);
+}
+
+service TransferService {
+  rpc CreateOffer(CreateOfferRequest) returns (TransferSummary);
+  rpc RespondToOffer(RespondToOfferRequest) returns (TransferSummary);
+  rpc ExecuteAction(TransferActionRequest) returns (TransferSummary);
+  rpc GetTransfer(GetTransferRequest) returns (TransferSummary);
+  rpc ListTransfers(ListTransfersRequest) returns (ListTransfersResponse);
+}
+
+service SettingsService {
+  rpc GetSettings(Empty) returns (SettingsSnapshot);
+  rpc UpdateSettings(UpdateSettingsRequest) returns (SettingsSnapshot);
+}
+
+service HistoryService {
+  rpc Query(ListTransfersRequest) returns (ListTransfersResponse);
+  rpc Export(ExportHistoryRequest) returns (SavedArtifact);
+  rpc Delete(DeleteHistoryRequest) returns (Empty);
+}
+
+service EventService {
+  rpc Watch(WatchEventsRequest) returns (stream AppEvent);
+}
+
+service DiagnosticsService {
+  rpc Export(ExportDiagnosticsRequest) returns (SavedArtifact);
+}
+
+message HealthResponse {
+  string status = 1;
+  string app_version = 2;
+  ProtocolVersion protocol = 3;
+  uint32 schema_version = 4;
+}
+
+message SnapshotRequest { RequestMeta meta = 1; }
+message AppSnapshot {
+  repeated DeviceSummary devices = 1;
+  repeated TransferSummary active_transfers = 2;
+  SettingsSnapshot settings = 3;
+  DiscoveryStatus discovery = 4;
+  uint64 event_cursor = 5;
+}
+
+message DiscoveryCommand {
+  RequestMeta meta = 1;
+  string reason = 2;
+}
+message DiscoveryStatus { bool running = 1; repeated string providers = 2; }
+message ListDevicesRequest {
+  PageRequest page = 1;
+  string query = 2;
+  bool trusted_only = 3;
+  bool online_only = 4;
+}
+message ListDevicesResponse {
+  repeated DeviceSummary devices = 1;
+  string next_page_token = 2;
+}
+
+message CreateInvitationRequest {
+  RequestMeta meta = 1;
+  uint64 ttl_ms = 2;
+}
+message PairingInvitation {
+  string invitation_id = 1;
+  string qr_payload = 2;
+  uint64 expires_at_unix_ms = 3;
+  string expected_fingerprint = 4;
+}
+message ConsumeInvitationRequest {
+  RequestMeta meta = 1;
+  string qr_payload = 2;
+}
+message ConfirmPairingRequest {
+  RequestMeta meta = 1;
+  string pairing_id = 2;
+  bool confirmed = 3;
+}
+message RevokeTrustRequest {
+  RequestMeta meta = 1;
+  DeviceId device_id = 2;
+}
+
+message SelectionHandle { string value = 1; }
+message CreateOfferRequest {
+  RequestMeta meta = 1;
+  DeviceId peer_device_id = 2;
+  repeated SelectionHandle selections = 3;
+  TransferOptions options = 4;
+}
+message TransferOptions {
+  bool compress_eligible = 1;
+  uint64 bandwidth_limit_bytes_per_second = 2;
+  uint32 max_parallel_streams = 3;
+  string collision_policy = 4;
+}
+message RespondToOfferRequest {
+  RequestMeta meta = 1;
+  TransferId transfer_id = 2;
+  enum Decision { DECISION_UNSPECIFIED = 0; ACCEPT = 1; REJECT = 2; }
+  Decision decision = 3;
+  SelectionHandle destination = 4;
+  string collision_policy = 5;
+}
+message TransferActionRequest {
+  RequestMeta meta = 1;
+  TransferId transfer_id = 2;
+  enum Action { ACTION_UNSPECIFIED = 0; PAUSE = 1; RESUME = 2; CANCEL = 3; RETRY = 4; }
+  Action action = 3;
+}
+message GetTransferRequest { TransferId transfer_id = 1; }
+message ListTransfersRequest {
+  PageRequest page = 1;
+  string query = 2;
+  repeated TransferState states = 3;
+  TransferDirection direction = 4;
+  DeviceId peer_device_id = 5;
+}
+message ListTransfersResponse {
+  repeated TransferSummary transfers = 1;
+  string next_page_token = 2;
+}
+
+message SettingsSnapshot {
+  uint64 revision = 1;
+  map<string, string> effective_values = 2;
+  repeated string managed_keys = 3;
+}
+message UpdateSettingsRequest {
+  RequestMeta meta = 1;
+  uint64 expected_revision = 2;
+  map<string, string> patch = 3;
+}
+
+message ExportHistoryRequest {
+  RequestMeta meta = 1;
+  string format = 2;
+  string redaction_level = 3;
+}
+message DeleteHistoryRequest {
+  RequestMeta meta = 1;
+  repeated string transfer_ids = 2;
+  bool all = 3;
+}
+message ExportDiagnosticsRequest {
+  RequestMeta meta = 1;
+  bool include_network_summary = 2;
+  bool include_recent_logs = 3;
+  string redaction_level = 4;
+}
+message SavedArtifact {
+  string artifact_handle = 1;
+  string suggested_name = 2;
+  uint64 size_bytes = 3;
+  bytes sha256 = 4;
+}

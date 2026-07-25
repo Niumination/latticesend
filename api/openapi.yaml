@@ -1,0 +1,605 @@
+openapi: 3.1.0
+info:
+  title: LatticeSend Local API
+  version: 1.0.0-draft.1
+  description: |
+    Private, opt-in loopback automation and diagnostics API. This is not the
+    peer transfer protocol. Implementations MUST bind only to loopback (or use
+    an OS-local socket), disable CORS, validate Host/Origin, and require an
+    install-scoped bearer token for TCP.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:{port}/v1
+    variables:
+      port:
+        default: "53317"
+security:
+  - localBearer: []
+tags:
+  - name: App
+  - name: Discovery
+  - name: Pairing
+  - name: Devices
+  - name: Transfers
+  - name: History
+  - name: Settings
+  - name: Events
+  - name: Diagnostics
+paths:
+  /health:
+    get:
+      tags: [App]
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Process readiness; contains no user or peer data.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /snapshot:
+    get:
+      tags: [App]
+      operationId: getSnapshot
+      responses:
+        "200":
+          description: Initial bounded application snapshot.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppSnapshot" }
+        default: { $ref: "#/components/responses/Error" }
+  /discovery:start:
+    post:
+      tags: [Discovery]
+      operationId: startDiscovery
+      x-idempotent: true
+      responses:
+        "200":
+          description: Discovery status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoveryStatus" }
+        default: { $ref: "#/components/responses/Error" }
+  /discovery:stop:
+    post:
+      tags: [Discovery]
+      operationId: stopDiscovery
+      x-idempotent: true
+      responses:
+        "200":
+          description: Discovery status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoveryStatus" }
+        default: { $ref: "#/components/responses/Error" }
+  /connections:probe:
+    post:
+      tags: [Discovery]
+      operationId: probeConnection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProbeRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/AcceptedOperation" }
+        default: { $ref: "#/components/responses/Error" }
+  /devices:
+    get:
+      tags: [Devices]
+      operationId: listDevices
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+        - { name: query, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: onlineOnly, in: query, schema: { type: boolean, default: false } }
+        - { name: trustedOnly, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: Device page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Device" } }
+                  nextPageToken: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}:
+    get:
+      tags: [Devices]
+      operationId: getDevice
+      parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
+      responses:
+        "200":
+          description: Device summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+        default: { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}:trust:
+    post:
+      tags: [Pairing, Devices]
+      operationId: trustDevice
+      parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TrustPolicy" }
+      responses:
+        "200":
+          description: Updated device.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+        default: { $ref: "#/components/responses/Error" }
+  /devices/{deviceId}:revoke:
+    post:
+      tags: [Pairing, Devices]
+      operationId: revokeTrust
+      x-idempotent: true
+      parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
+      responses:
+        "200":
+          description: Updated device.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+        default: { $ref: "#/components/responses/Error" }
+  /pairing/invitations:
+    post:
+      tags: [Pairing]
+      operationId: createPairingInvitation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ttlSeconds: { type: integer, minimum: 30, maximum: 300, default: 180 }
+      responses:
+        "201":
+          description: One-time pairing invitation. Treat qrPayload as a secret.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PairingInvitation" }
+        default: { $ref: "#/components/responses/Error" }
+  /pairing/invitations:consume:
+    post:
+      tags: [Pairing]
+      operationId: consumePairingInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qrPayload]
+              properties:
+                qrPayload: { type: string, minLength: 10, maxLength: 4096, writeOnly: true }
+      responses:
+        "202": { $ref: "#/components/responses/AcceptedOperation" }
+        default: { $ref: "#/components/responses/Error" }
+  /pairing/{pairingId}:confirm:
+    post:
+      tags: [Pairing]
+      operationId: confirmPairing
+      parameters:
+        - name: pairingId
+          in: path
+          required: true
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmed]
+              properties:
+                confirmed: { type: boolean }
+      responses:
+        "200":
+          description: Paired device or rejected result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Device" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers:
+    get:
+      tags: [Transfers]
+      operationId: listTransfers
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+        - { name: query, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: state, in: query, schema: { type: array, items: { $ref: "#/components/schemas/TransferState" } }, explode: false }
+        - { name: direction, in: query, schema: { type: string, enum: [send, receive] } }
+      responses:
+        "200":
+          description: Transfer page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferPage" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Transfers]
+      operationId: createTransfer
+      parameters: [ { $ref: "#/components/parameters/IdempotencyKey" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTransfer" }
+      responses:
+        "202":
+          description: Offer preparation accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transfer" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers/{transferId}:
+    get:
+      tags: [Transfers]
+      operationId: getTransfer
+      parameters: [ { $ref: "#/components/parameters/TransferId" } ]
+      responses:
+        "200":
+          description: Transfer detail.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transfer" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers/{transferId}:accept:
+    post:
+      tags: [Transfers]
+      operationId: acceptTransfer
+      parameters:
+        - $ref: "#/components/parameters/TransferId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AcceptTransfer" }
+      responses:
+        "200": { $ref: "#/components/responses/TransferResponse" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers/{transferId}:reject:
+    post:
+      tags: [Transfers]
+      operationId: rejectTransfer
+      parameters:
+        - $ref: "#/components/parameters/TransferId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/TransferResponse" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers/{transferId}:pause:
+    post:
+      tags: [Transfers]
+      operationId: pauseTransfer
+      parameters:
+        - $ref: "#/components/parameters/TransferId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/TransferResponse" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers/{transferId}:resume:
+    post:
+      tags: [Transfers]
+      operationId: resumeTransfer
+      parameters:
+        - $ref: "#/components/parameters/TransferId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/TransferResponse" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers/{transferId}:cancel:
+    post:
+      tags: [Transfers]
+      operationId: cancelTransfer
+      parameters:
+        - $ref: "#/components/parameters/TransferId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/TransferResponse" }
+        default: { $ref: "#/components/responses/Error" }
+  /transfers/{transferId}:retry:
+    post:
+      tags: [Transfers]
+      operationId: retryTransfer
+      parameters:
+        - $ref: "#/components/parameters/TransferId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/TransferResponse" }
+        default: { $ref: "#/components/responses/Error" }
+  /history:
+    get:
+      tags: [History]
+      operationId: queryHistory
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+        - { name: query, in: query, schema: { type: string, maxLength: 200 } }
+      responses:
+        "200":
+          description: History page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransferPage" }
+        default: { $ref: "#/components/responses/Error" }
+  /history:export:
+    post:
+      tags: [History]
+      operationId: exportHistory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format, redaction]
+              properties:
+                format: { type: string, enum: [csv, json] }
+                redaction: { type: string, enum: [strict, standard, none] }
+      responses:
+        "202": { $ref: "#/components/responses/AcceptedOperation" }
+        default: { $ref: "#/components/responses/Error" }
+  /settings:
+    get:
+      tags: [Settings]
+      operationId: getSettings
+      responses:
+        "200":
+          description: Effective settings.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [Settings]
+      operationId: updateSettings
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Updated effective settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /events:
+    get:
+      tags: [Events]
+      operationId: watchEvents
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          schema: { type: string }
+      responses:
+        "200":
+          description: Server-sent event stream. Resnapshot when `stream.reset` is emitted.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /diagnostics:export:
+    post:
+      tags: [Diagnostics]
+      operationId: exportDiagnostics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                includeRecentLogs: { type: boolean, default: true }
+                includeNetworkSummary: { type: boolean, default: true }
+                redaction: { type: string, enum: [strict, standard], default: strict }
+      responses:
+        "202": { $ref: "#/components/responses/AcceptedOperation" }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    localBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: install-scoped opaque token
+  parameters:
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    PageToken:
+      name: pageToken
+      in: query
+      schema: { type: string, maxLength: 2048 }
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Z2-7]{52}$" }
+    TransferId:
+      name: transferId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 16, maxLength: 100 }
+  responses:
+    Error:
+      description: Typed failure.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    AcceptedOperation:
+      description: Asynchronous operation accepted.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Operation" }
+    TransferResponse:
+      description: Authoritative transfer state after command.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Transfer" }
+  schemas:
+    Health:
+      type: object
+      required: [status, appVersion, protocolVersion, schemaVersion]
+      properties:
+        status: { type: string, enum: [ready, starting, degraded] }
+        appVersion: { type: string }
+        protocolVersion: { type: string }
+        schemaVersion: { type: integer }
+    AppSnapshot:
+      type: object
+      required: [devices, activeTransfers, settings, discovery, eventCursor]
+      properties:
+        devices: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/Device" } }
+        activeTransfers: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Transfer" } }
+        settings: { $ref: "#/components/schemas/Settings" }
+        discovery: { $ref: "#/components/schemas/DiscoveryStatus" }
+        eventCursor: { type: string }
+    DiscoveryStatus:
+      type: object
+      required: [running, providers]
+      properties:
+        running: { type: boolean }
+        providers: { type: array, items: { type: string, enum: [mdns, udp, manual, qr, wifiDirect, bluetooth] } }
+    ProbeRequest:
+      type: object
+      required: [host]
+      properties:
+        host: { type: string, maxLength: 255 }
+        port: { type: integer, minimum: 1, maximum: 65535, default: 53317 }
+        expectedFingerprint: { type: string, maxLength: 128 }
+    Device:
+      type: object
+      required: [id, displayName, platform, online, trusted, favorite, lastSeenAt, fingerprintSuffix]
+      properties:
+        id: { type: string }
+        displayName: { type: string, maxLength: 200 }
+        platform: { type: string, enum: [windows, macos, linux, android, ios, web, unknown] }
+        online: { type: boolean }
+        trusted: { type: boolean }
+        favorite: { type: boolean }
+        lastSeenAt: { type: string, format: date-time }
+        fingerprintSuffix: { type: string }
+        capabilities: { type: array, items: { type: string } }
+        identityChanged: { type: boolean, default: false }
+    TrustPolicy:
+      type: object
+      required: [autoAccept]
+      properties:
+        autoAccept: { type: boolean, default: false }
+        contentClasses: { type: array, items: { type: string, enum: [files, folder, clipboardText, clipboardImage, url] } }
+        maxBytes: { type: string, pattern: "^[0-9]+$" }
+        networkClasses: { type: array, items: { type: string, enum: [privateLan, hotspot, wan] } }
+        destinationHandle: { type: string, writeOnly: true }
+        expiresAt: { type: string, format: date-time }
+    PairingInvitation:
+      type: object
+      required: [id, qrPayload, expiresAt, expectedFingerprint]
+      properties:
+        id: { type: string }
+        qrPayload: { type: string, writeOnly: true }
+        expiresAt: { type: string, format: date-time }
+        expectedFingerprint: { type: string }
+    TransferState:
+      type: string
+      enum: [idle, searching, connecting, authenticating, preparing, transferring, paused, retrying, completed, failed, cancelled]
+    Transfer:
+      type: object
+      required: [id, peer, direction, state, totalItems, completedItems, totalBytes, bytesReceived, bytesVerified, bytesCommitted, createdAt, updatedAt, allowedActions]
+      properties:
+        id: { type: string, format: uuid }
+        peer: { $ref: "#/components/schemas/Device" }
+        direction: { type: string, enum: [send, receive] }
+        state: { $ref: "#/components/schemas/TransferState" }
+        totalItems: { type: string, pattern: "^[0-9]+$" }
+        completedItems: { type: string, pattern: "^[0-9]+$" }
+        totalBytes: { type: string, pattern: "^[0-9]+$" }
+        bytesReceived: { type: string, pattern: "^[0-9]+$" }
+        bytesVerified: { type: string, pattern: "^[0-9]+$" }
+        bytesCommitted: { type: string, pattern: "^[0-9]+$" }
+        bytesPerSecond: { type: string, pattern: "^[0-9]+$" }
+        estimatedRemainingMs: { type: string, pattern: "^[0-9]+$" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        allowedActions: { type: array, items: { type: string, enum: [accept, reject, pause, resume, cancel, retry, openFile, openFolder, copyPath] } }
+        error: { $ref: "#/components/schemas/ErrorDetail" }
+    TransferPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Transfer" } }
+        nextPageToken: { type: string }
+    CreateTransfer:
+      type: object
+      required: [peerDeviceId, selectionHandles]
+      properties:
+        peerDeviceId: { type: string }
+        selectionHandles: { type: array, minItems: 1, maxItems: 1000, items: { type: string, writeOnly: true } }
+        compressEligible: { type: boolean, default: true }
+        bandwidthLimitBytesPerSecond: { type: string, pattern: "^[0-9]+$" }
+        maxParallelStreams: { type: integer, minimum: 1, maximum: 32 }
+    AcceptTransfer:
+      type: object
+      required: [destinationHandle, collisionPolicy]
+      properties:
+        destinationHandle: { type: string, writeOnly: true }
+        collisionPolicy: { type: string, enum: [ask, rename, skip, replace] }
+    Settings:
+      type: object
+      required: [revision, values, managedKeys]
+      properties:
+        revision: { type: string }
+        values: { type: object, additionalProperties: true }
+        managedKeys: { type: array, items: { type: string } }
+    Operation:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [accepted, running, completed, failed] }
+    ErrorDetail:
+      type: object
+      required: [code, messageKey, retry, correlationId]
+      properties:
+        code: { type: string }
+        messageKey: { type: string }
+        params: { type: object, additionalProperties: { type: string } }
+        retry:
+          type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [never, manual, automaticAfter] }
+            afterMs: { type: integer, minimum: 0 }
+        correlationId: { type: string }
+        actions: { type: array, items: { type: string } }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error: { $ref: "#/components/schemas/ErrorDetail" }

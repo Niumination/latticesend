@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package latticesend.v1;
+
+option java_multiple_files = true;
+option java_package = "org.latticesend.protocol.v1";
+
+message ProtocolVersion {
+  uint32 major = 1;
+  uint32 minor = 2;
+}
+
+message RequestMeta {
+  string request_id = 1;
+  uint64 sent_at_unix_ms = 2;
+}
+
+message DeviceId { bytes value = 1; } // exactly 32 bytes
+message TransferId { string value = 1; }
+message ItemId { string value = 1; }
+
+message RetryAdvice {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    NEVER = 1;
+    MANUAL = 2;
+    AUTOMATIC_AFTER = 3;
+  }
+  Kind kind = 1;
+  uint64 after_ms = 2;
+}
+
+message ErrorDetail {
+  string code = 1;
+  string message_key = 2;
+  map<string, string> safe_params = 3;
+  RetryAdvice retry = 4;
+  string correlation_id = 5;
+  repeated string actions = 6;
+}
+
+message Empty {}
+
+message PageRequest {
+  uint32 page_size = 1;
+  string page_token = 2;
+}
+
+message DeviceSummary {
+  DeviceId device_id = 1;
+  string display_name = 2;
+  string platform_family = 3;
+  bool online = 4;
+  bool trusted = 5;
+  bool favorite = 6;
+  uint64 last_seen_unix_ms = 7;
+  repeated string capabilities = 8;
+  string fingerprint_suffix = 9;
+}
+
+enum TransferDirection {
+  TRANSFER_DIRECTION_UNSPECIFIED = 0;
+  SEND = 1;
+  RECEIVE = 2;
+}
+
+enum TransferState {
+  TRANSFER_STATE_UNSPECIFIED = 0;
+  IDLE = 1;
+  SEARCHING = 2;
+  CONNECTING = 3;
+  AUTHENTICATING = 4;
+  PREPARING = 5;
+  TRANSFERRING = 6;
+  PAUSED = 7;
+  RETRYING = 8;
+  COMPLETED = 9;
+  FAILED = 10;
+  CANCELLED = 11;
+}
+
+message TransferSummary {
+  TransferId transfer_id = 1;
+  DeviceSummary peer = 2;
+  TransferDirection direction = 3;
+  TransferState state = 4;
+  uint64 total_items = 5;
+  uint64 completed_items = 6;
+  uint64 total_bytes = 7;
+  uint64 bytes_received = 8;
+  uint64 bytes_verified = 9;
+  uint64 bytes_committed = 10;
+  uint64 created_at_unix_ms = 11;
+  uint64 updated_at_unix_ms = 12;
+  ErrorDetail error = 13;
+  repeated string allowed_actions = 14;
+}

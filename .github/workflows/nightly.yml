@@ -1,0 +1,71 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: '41 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  native-matrix:
+    if: ${{ hashFiles('Cargo.toml') != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace --all-features --locked
+      - name: Run platform integration suite
+        shell: bash
+        run: |
+          if [[ -x scripts/test-platform.sh ]]; then scripts/test-platform.sh; fi
+
+  flutter-matrix:
+    if: ${{ hashFiles('apps/client/pubspec.yaml') != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: apps/client/.flutter-version
+          cache: false
+      - working-directory: apps/client
+        run: flutter pub get --enforce-lockfile
+      - working-directory: apps/client
+        run: flutter test --coverage --no-pub
+
+  interop-chaos:
+    if: ${{ hashFiles('Cargo.toml') != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          if [[ -x scripts/test-interop.sh ]]; then scripts/test-interop.sh current previous; fi
+          if [[ -x scripts/test-network-chaos.sh ]]; then sudo scripts/test-network-chaos.sh; fi
+
+  benchmark-signal:
+    if: ${{ hashFiles('benchmarks/Cargo.toml') != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo bench --manifest-path benchmarks/Cargo.toml --locked
+      - run: echo 'Release-blocking performance runs on dedicated reference runners.'

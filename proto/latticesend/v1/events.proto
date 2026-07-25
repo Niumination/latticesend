@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package latticesend.v1;
+
+import "latticesend/v1/common.proto";
+
+message EventCursor { uint64 value = 1; }
+
+message AppEvent {
+  uint64 cursor = 1;
+  string event_id = 2;
+  uint64 occurred_at_unix_ms = 3;
+  string aggregate_type = 4;
+  string aggregate_id = 5;
+  string kind = 6;
+  uint32 schema_version = 7;
+  bool coalesced = 8;
+
+  oneof payload {
+    DeviceSummary device = 20;
+    TransferSummary transfer = 21;
+    TransferProgress progress = 22;
+    PairingSas pairing_sas = 23;
+    PermissionRequired permission = 24;
+    ErrorDetail error = 25;
+  }
+}
+
+message TransferProgress {
+  TransferId transfer_id = 1;
+  uint64 bytes_received = 2;
+  uint64 bytes_verified = 3;
+  uint64 bytes_committed = 4;
+  uint64 bytes_per_second = 5;
+  uint64 estimated_remaining_ms = 6;
+  uint32 active_streams = 7;
+}
+
+message PairingSas {
+  string pairing_id = 1;
+  repeated string words = 2;
+  string digits = 3;
+  DeviceSummary peer = 4;
+  uint64 expires_at_unix_ms = 5;
+}
+
+message PermissionRequired {
+  string permission = 1;
+  string rationale_key = 2;
+  bool blocking = 3;
+}
+
+message WatchEventsRequest {
+  RequestMeta meta = 1;
+  uint64 after_cursor = 2;
+}

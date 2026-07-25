@@ -1,0 +1,52 @@
+name: latticesend-dev
+
+# Optional WAN integration-test infrastructure. LAN transfers do not need this.
+# Usage:
+#   COTURN_IMAGE=coturn/coturn:<reviewed-tag-or-digest> \
+#   TURN_SHARED_SECRET='<random-local-secret>' docker compose --profile wan up
+# Production must use immutable image digests, managed secrets, TLS, quotas,
+# hardening, and infrastructure-as-code. Do not expose these defaults publicly.
+
+services:
+  turn:
+    profiles: ["wan"]
+    image: ${COTURN_IMAGE:?Set COTURN_IMAGE to a reviewed immutable tag or digest}
+    restart: unless-stopped
+    command:
+      - --no-cli
+      - --fingerprint
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SHARED_SECRET:?Set a random local TURN_SHARED_SECRET}
+      - --realm=latticesend.test
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49200
+      - --no-multicast-peers
+      - --no-loopback-peers
+      - --stale-nonce=600
+      - --total-quota=100
+      - --user-quota=4
+      - --log-file=stdout
+      - --simple-log
+    ports:
+      - "127.0.0.1:3478:3478/tcp"
+      - "127.0.0.1:3478:3478/udp"
+      - "127.0.0.1:49160-49200:49160-49200/udp"
+    read_only: true
+    tmpfs:
+      - /var/tmp:size=32m,mode=1770
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "turnutils_uclient -p 3478 -W \"$$TURN_SHARED_SECRET\" 127.0.0.1 >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    environment:
+      TURN_SHARED_SECRET: ${TURN_SHARED_SECRET}
+
+networks:
+  default:
+    name: latticesend-dev
+    internal: false
