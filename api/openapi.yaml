@@ -19,21 +19,32 @@ security:
   - localBearer: []
 tags:
   - name: App
+    description: Process health and bounded application snapshots.
   - name: Discovery
+    description: Discovery lifecycle and manual connection probes.
   - name: Pairing
+    description: One-time pairing invitations and trust confirmation.
   - name: Devices
+    description: Known devices, trust state, and favorite flags.
   - name: Transfers
+    description: Transfer creation, lifecycle commands, and details.
   - name: History
+    description: Local transfer history query and export.
   - name: Settings
+    description: Effective settings with optimistic revision checks.
   - name: Events
+    description: Server-sent application event stream.
   - name: Diagnostics
+    description: Redacted diagnostic bundle export.
 paths:
   /health:
     get:
+      summary: Get service health
       tags: [App]
       operationId: getHealth
       security: []
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Process readiness; contains no user or peer data.
           content:
@@ -41,9 +52,11 @@ paths:
               schema: { $ref: "#/components/schemas/Health" }
   /snapshot:
     get:
+      summary: Get application snapshot
       tags: [App]
       operationId: getSnapshot
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Initial bounded application snapshot.
           content:
@@ -52,10 +65,12 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /discovery:start:
     post:
+      summary: Start discovery
       tags: [Discovery]
       operationId: startDiscovery
       x-idempotent: true
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Discovery status.
           content:
@@ -64,10 +79,12 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /discovery:stop:
     post:
+      summary: Stop discovery
       tags: [Discovery]
       operationId: stopDiscovery
       x-idempotent: true
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Discovery status.
           content:
@@ -76,6 +93,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /connections:probe:
     post:
+      summary: Probe a connection
       tags: [Discovery]
       operationId: probeConnection
       requestBody:
@@ -84,10 +102,12 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ProbeRequest" }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "202": { $ref: "#/components/responses/AcceptedOperation" }
         default: { $ref: "#/components/responses/Error" }
   /devices:
     get:
+      summary: List known devices
       tags: [Devices]
       operationId: listDevices
       parameters:
@@ -97,6 +117,7 @@ paths:
         - { name: onlineOnly, in: query, schema: { type: boolean, default: false } }
         - { name: trustedOnly, in: query, schema: { type: boolean, default: false } }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Device page.
           content:
@@ -110,10 +131,12 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /devices/{deviceId}:
     get:
+      summary: Get a device
       tags: [Devices]
       operationId: getDevice
       parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Device summary.
           content:
@@ -122,6 +145,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /devices/{deviceId}:trust:
     post:
+      summary: Trust a device
       tags: [Pairing, Devices]
       operationId: trustDevice
       parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
@@ -131,6 +155,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/TrustPolicy" }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Updated device.
           content:
@@ -139,11 +164,13 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /devices/{deviceId}:revoke:
     post:
+      summary: Revoke device trust
       tags: [Pairing, Devices]
       operationId: revokeTrust
       x-idempotent: true
       parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Updated device.
           content:
@@ -152,6 +179,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /pairing/invitations:
     post:
+      summary: Create pairing invitation
       tags: [Pairing]
       operationId: createPairingInvitation
       requestBody:
@@ -162,6 +190,7 @@ paths:
               properties:
                 ttlSeconds: { type: integer, minimum: 30, maximum: 300, default: 180 }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "201":
           description: One-time pairing invitation. Treat qrPayload as a secret.
           content:
@@ -170,6 +199,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /pairing/invitations:consume:
     post:
+      summary: Consume pairing invitation
       tags: [Pairing]
       operationId: consumePairingInvitation
       requestBody:
@@ -182,10 +212,12 @@ paths:
               properties:
                 qrPayload: { type: string, minLength: 10, maxLength: 4096, writeOnly: true }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "202": { $ref: "#/components/responses/AcceptedOperation" }
         default: { $ref: "#/components/responses/Error" }
   /pairing/{pairingId}:confirm:
     post:
+      summary: Confirm pairing
       tags: [Pairing]
       operationId: confirmPairing
       parameters:
@@ -203,6 +235,7 @@ paths:
               properties:
                 confirmed: { type: boolean }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Paired device or rejected result.
           content:
@@ -211,6 +244,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /transfers:
     get:
+      summary: List transfers
       tags: [Transfers]
       operationId: listTransfers
       parameters:
@@ -220,6 +254,7 @@ paths:
         - { name: state, in: query, schema: { type: array, items: { $ref: "#/components/schemas/TransferState" } }, explode: false }
         - { name: direction, in: query, schema: { type: string, enum: [send, receive] } }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Transfer page.
           content:
@@ -227,6 +262,7 @@ paths:
               schema: { $ref: "#/components/schemas/TransferPage" }
         default: { $ref: "#/components/responses/Error" }
     post:
+      summary: Create transfer
       tags: [Transfers]
       operationId: createTransfer
       parameters: [ { $ref: "#/components/parameters/IdempotencyKey" } ]
@@ -236,6 +272,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/CreateTransfer" }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "202":
           description: Offer preparation accepted.
           content:
@@ -244,10 +281,12 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /transfers/{transferId}:
     get:
+      summary: Get transfer
       tags: [Transfers]
       operationId: getTransfer
       parameters: [ { $ref: "#/components/parameters/TransferId" } ]
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Transfer detail.
           content:
@@ -256,6 +295,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /transfers/{transferId}:accept:
     post:
+      summary: Accept transfer
       tags: [Transfers]
       operationId: acceptTransfer
       parameters:
@@ -267,60 +307,72 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/AcceptTransfer" }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200": { $ref: "#/components/responses/TransferResponse" }
         default: { $ref: "#/components/responses/Error" }
   /transfers/{transferId}:reject:
     post:
+      summary: Reject transfer
       tags: [Transfers]
       operationId: rejectTransfer
       parameters:
         - $ref: "#/components/parameters/TransferId"
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200": { $ref: "#/components/responses/TransferResponse" }
         default: { $ref: "#/components/responses/Error" }
   /transfers/{transferId}:pause:
     post:
+      summary: Pause transfer
       tags: [Transfers]
       operationId: pauseTransfer
       parameters:
         - $ref: "#/components/parameters/TransferId"
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200": { $ref: "#/components/responses/TransferResponse" }
         default: { $ref: "#/components/responses/Error" }
   /transfers/{transferId}:resume:
     post:
+      summary: Resume transfer
       tags: [Transfers]
       operationId: resumeTransfer
       parameters:
         - $ref: "#/components/parameters/TransferId"
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200": { $ref: "#/components/responses/TransferResponse" }
         default: { $ref: "#/components/responses/Error" }
   /transfers/{transferId}:cancel:
     post:
+      summary: Cancel transfer
       tags: [Transfers]
       operationId: cancelTransfer
       parameters:
         - $ref: "#/components/parameters/TransferId"
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200": { $ref: "#/components/responses/TransferResponse" }
         default: { $ref: "#/components/responses/Error" }
   /transfers/{transferId}:retry:
     post:
+      summary: Retry transfer
       tags: [Transfers]
       operationId: retryTransfer
       parameters:
         - $ref: "#/components/parameters/TransferId"
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200": { $ref: "#/components/responses/TransferResponse" }
         default: { $ref: "#/components/responses/Error" }
   /history:
     get:
+      summary: Query history
       tags: [History]
       operationId: queryHistory
       parameters:
@@ -328,6 +380,7 @@ paths:
         - $ref: "#/components/parameters/PageToken"
         - { name: query, in: query, schema: { type: string, maxLength: 200 } }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: History page.
           content:
@@ -336,6 +389,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /history:export:
     post:
+      summary: Export history
       tags: [History]
       operationId: exportHistory
       requestBody:
@@ -349,13 +403,16 @@ paths:
                 format: { type: string, enum: [csv, json] }
                 redaction: { type: string, enum: [strict, standard, none] }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "202": { $ref: "#/components/responses/AcceptedOperation" }
         default: { $ref: "#/components/responses/Error" }
   /settings:
     get:
+      summary: Get settings
       tags: [Settings]
       operationId: getSettings
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Effective settings.
           headers:
@@ -365,6 +422,7 @@ paths:
               schema: { $ref: "#/components/schemas/Settings" }
         default: { $ref: "#/components/responses/Error" }
     patch:
+      summary: Update settings
       tags: [Settings]
       operationId: updateSettings
       parameters:
@@ -387,6 +445,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /events:
     get:
+      summary: Watch events
       tags: [Events]
       operationId: watchEvents
       parameters:
@@ -394,6 +453,7 @@ paths:
           in: header
           schema: { type: string }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "200":
           description: Server-sent event stream. Resnapshot when `stream.reset` is emitted.
           content:
@@ -402,6 +462,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /diagnostics:export:
     post:
+      summary: Export diagnostics
       tags: [Diagnostics]
       operationId: exportDiagnostics
       requestBody:
@@ -415,6 +476,7 @@ paths:
                 includeNetworkSummary: { type: boolean, default: true }
                 redaction: { type: string, enum: [strict, standard], default: strict }
       responses:
+        "4XX": { $ref: "#/components/responses/Error" }
         "202": { $ref: "#/components/responses/AcceptedOperation" }
         default: { $ref: "#/components/responses/Error" }
 components:
