@@ -793,7 +793,7 @@ sequenceDiagram
   participant A as Inviting device
   participant U as User/camera
   participant B as Joining device
-  A->>A: Create 128-bit one-time secret, expiry, replay nonce
+  A->>A: Create 256-bit one-time secret, expiry, replay nonce
   A-->>U: QR(invite version, endpoints, identity fingerprint, secret)
   U->>B: Scan QR
   B->>A: Connect + encrypted ClientHello with invite proof
