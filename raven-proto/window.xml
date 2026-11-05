@@ -1,0 +1,26 @@
+<Window Title="LatticeSend — Raven Prototype" Width="1020" Height="680">
+  <VBox Spacing="10" Slot.Padding="16">
+    <!-- Top bar -->
+    <HBox Spacing="8">
+      <Label Name="lbl-title" Text="LatticeSend" Style="Heading"/>
+      <Label Name="lbl-status" Text="LAN: mencari perangkat…" Slot.HAlign="Right"/>
+    </HBox>
+
+    <!-- Drop zone + device list -->
+    <HBox Spacing="12">
+      <Button Name="btn-add" Text="Pilih file / folder…" OnClicked="pick_content"/>
+      <Button Name="btn-send" Text="Kirim" Style="Primary" OnClicked="start_send"/>
+    </HBox>
+
+    <Label Name="lbl-content" Text="Konten: — (0 item)"/>
+
+    <!-- Daftar perangkat (prototipe: statis) -->
+    <Label Style="Heading" Text="Perangkat terdekat"/>
+    <Label Name="dev-1" Text="[trusted] Zhalls-MacBook-Pro — macos — siap"/>
+    <Label Name="dev-2" Text="[new] Arch-Workstation — linux — butuh pairing"/>
+
+    <!-- Progress -->
+    <Label Style="Heading" Text="Transfer aktif"/>
+    <Label Name="lbl-progress" Text="Belum ada transfer"/>
+  </VBox>
+</Window>
